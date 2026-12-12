@@ -62,6 +62,13 @@ interface ToastContextValue {
 
 const ToastContext = createContext<ToastContextValue | null>(null);
 
+/**
+ * A success toast to raise on the next page load: `{ title, detail? }` as JSON in sessionStorage,
+ * cleared on read. For a hand-off that has to leave by a full page load (`FinishSignIn`), which
+ * would otherwise drop a toast raised just before it.
+ */
+export const TOAST_AFTER_LOAD_KEY = "tripmate:toast-after-load";
+
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   // Monotonic, and a ref rather than state: two toasts raised in the same tick must not collide on
@@ -102,6 +109,18 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     track("error_shown", { code: code ?? null, surface: scrubPath(location.pathname) });
     return add({ kind: "error", ...toast });
   }, [add]);
+
+  useEffect(() => {
+    const raw = sessionStorage.getItem(TOAST_AFTER_LOAD_KEY);
+    if (raw === null) return;
+    sessionStorage.removeItem(TOAST_AFTER_LOAD_KEY);
+    try {
+      const { title, detail } = JSON.parse(raw) as { title: string; detail?: string };
+      show(title, detail);
+    } catch {
+      // A malformed entry is dropped with the read; it was only ever a courtesy.
+    }
+  }, [show]);
 
   // Every pending timer cleared on unmount. Without this a navigation away mid-toast leaves a
   // setState scheduled against a provider that no longer exists.

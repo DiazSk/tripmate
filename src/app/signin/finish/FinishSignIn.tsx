@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useToast } from "@/lib/toast";
+import { TOAST_AFTER_LOAD_KEY, useToast } from "@/lib/toast";
 import { ACCOUNT_CREATED_KEY } from "@/components/AccountReceipt";
 import { afterSignInPath } from "@/lib/afterSignIn";
 import { safeNextPath } from "@/lib/safeNext";
@@ -69,14 +69,26 @@ export default function FinishSignIn() {
         if (retried) return;
       }
       const needsOnboarding = claim.ok && claim.needsOnboarding;
+      const leaving = !retried || needsOnboarding;
+      const signedIn = { title: "Signed in", detail: "Your trips and travel profile are here." };
       if (claim.ok && needsOnboarding) sessionStorage.setItem(ACCOUNT_CREATED_KEY, String(claim.claimed));
-      else if (claim.ok) toast.show("Signed in", "Your trips and travel profile are here.");
+      else if (claim.ok && leaving) sessionStorage.setItem(TOAST_AFTER_LOAD_KEY, JSON.stringify(signedIn));
+      else if (claim.ok) toast.show(signedIn.title, signedIn.detail);
+      const path = afterSignInPath({ needsOnboarding, next: safeNextPath(params.get("next")) });
+      // **A full page load, not `router.replace`, once the claim has landed.** On the hosted app (a
+      // Clerk development instance on a non-localhost domain) the client navigation straight after
+      // sign-in reached the server with a session it did not yet accept: the claim had just
+      // succeeded, and `/welcome` still sent the new account back to `/signin?next=/welcome`, while
+      // opening `/welcome` directly worked. A document request goes through Clerk's handshake, so
+      // the server sees the fresh session; it also replaces the old `router.refresh()`, since
+      // nothing from the signed-out router cache survives a load. The toast and the new-account
+      // receipt ride sessionStorage across it. A failed claim keeps the client navigation, so its
+      // error toast, which carries a "Try again" action, survives.
+      if (claim.ok && leaving) return window.location.replace(path);
       // `refresh()` before navigating: `/trips` and `/profile` read the owner at render time, and
       // the router cache still holds their signed-out render.
       router.refresh();
-      if (!retried || needsOnboarding) {
-        router.replace(afterSignInPath({ needsOnboarding, next: safeNextPath(params.get("next")) }));
-      }
+      if (leaving) router.replace(path);
     };
     /** The claim did not land: say so, and let "Try again" post it again. */
     const unclaimed = () =>
