@@ -88,6 +88,10 @@ const CSP = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   images: {
+    // IMAGES_UNOPTIMIZED=1 serves the files as they are. On a small host (Render's free tier, ~0.1
+    // CPU) resizing each photo on its first request took ~1.4s apiece and the cache is lost on every
+    // spin-down; the scene photos are already compressed WebP. A build-time setting (Dockerfile ARG).
+    unoptimized: process.env.IMAGES_UNOPTIMIZED === "1",
     // Lets next/image optimize the real destination photos usePlacePhoto resolves
     // (Memory postcards, the /trips hero collage) instead of shipping them as raw,
     // unoptimized CSS background-images — the exact hosts /api/place-photo already
