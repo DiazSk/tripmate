@@ -8,7 +8,10 @@ WORKDIR /app
 # better-sqlite3 has no prebuilt binary for every image arch (confirmed missing on
 # linux/arm64, which is what a build run on Apple Silicon produces) — node-gyp falls back to
 # compiling from source, and the slim base ships neither Python nor a C++ toolchain for that.
-RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ \
+# ca-certificates: libsql's native client reads the system's root certificates to open TLS to
+# Turso, and the slim base ships none — every DB route failed with "no valid native root CA
+# certificates found" while Node's own fetch (bundled roots) worked fine.
+RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 COPY package.json package-lock.json ./
 # postinstall (below, via `npm ci`) runs scripts/copy-cesium-assets.mjs — it has to exist
