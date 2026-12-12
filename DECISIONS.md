@@ -237,3 +237,16 @@ HMAC of the owner id rather than the id itself.
 
 **Cost.** The content security policy reads PostHog's origins when the server starts, so adding the
 key needs a restart.
+
+## The hosted web app is invite-only
+
+**Decision.** With `INVITE_ONLY=1` (and Clerk's keys), every page and API route needs a signed-in
+account (`src/lib/inviteGate.ts`, applied in `src/proxy.ts`), and Clerk's restricted sign-up mode
+decides who can have one. Signing in, shared trips, the privacy page, Clerk's webhook and static
+files stay open. Unset, the app works signed out as before.
+
+**Why.** Every plan on the hosted app is paid for on the API key, and the app was shared with people
+who asked to try it rather than released. `DAILY_SPEND_CAP_USD` and the per-visitor throttle already
+bound the cost; this bounds who can spend it.
+
+**Cost.** A visitor without an invite sees only the sign-in page.

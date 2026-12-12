@@ -1,5 +1,6 @@
 import { clerkMiddleware } from "@clerk/nextjs/server";
 import { clerkConfigured } from "@/lib/clerkConfig";
+import { inviteGate, inviteOnly } from "@/lib/inviteGate";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import {
@@ -102,7 +103,19 @@ function ownerProxy(request: NextRequest) {
  * Without Clerk's keys the middleware would answer every route with a 500, anonymous ones
  * included, so it is simply not installed and the owner logic runs alone.
  */
-const handler = clerkConfigured() ? clerkMiddleware(async (_auth, request) => ownerProxy(request)) : ownerProxy;
+const handler = clerkConfigured()
+  ? clerkMiddleware(async (auth, request) => {
+      if (inviteOnly()) {
+        const gate = inviteGate(request.nextUrl.pathname, Boolean((await auth()).userId));
+        if (gate === "401") return NextResponse.json({ error: "Sign in to use TripMate." }, { status: 401 });
+        if (gate === "signin") {
+          const next = request.nextUrl.pathname + request.nextUrl.search;
+          return NextResponse.redirect(new URL(`/signin?next=${encodeURIComponent(next)}`, request.url));
+        }
+      }
+      return ownerProxy(request);
+    })
+  : ownerProxy;
 export default handler;
 
 export const config = {
